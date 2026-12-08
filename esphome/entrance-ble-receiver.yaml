@@ -1,0 +1,55 @@
+# Entrance BLE presence receiver — ESP32-WROOM-32U DevKitC (Type-C)
+# Flash once over USB from the ESPHome Device Builder, then power it
+# at the front door. Works as a Bluetooth proxy for Home Assistant
+# and a Bermuda BLE Trilateration receiver.
+substitutions:
+  device_name: entrance-ble-receiver
+  friendly_name: Entrance BLE Receiver
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: ${device_name} Fallback
+    password: !secret ap_password
+
+captive_portal:
+
+# Bluetooth proxy: forwards BLE advertisements (Apple Watch / phone)
+# to Home Assistant, where Bermuda estimates distance per receiver.
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+
+bluetooth_proxy:
+  active: true
+
+button:
+  - platform: restart
+    name: Restart
+
+sensor:
+  - platform: wifi_signal
+    name: WiFi Signal
+    update_interval: 60s
+  - platform: uptime
+    name: Uptime
