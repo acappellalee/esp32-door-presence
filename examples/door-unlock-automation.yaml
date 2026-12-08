@@ -1,0 +1,48 @@
+# Example Home Assistant automation:
+# Unlock the door lock only when the owner has just arrived home
+# AND their watch is close to the entrance BLE receiver.
+#
+# Replace the entity IDs with your own:
+# - person.home_owner            : your person entity
+# - sensor.watch_distance_entrance : Bermuda distance sensor for the
+#   entrance receiver (metres)
+# - lock.front_door              : your door lock
+# - binary_sensor.front_door     : door open/closed contact (optional)
+
+alias: Door - Unlock on arrival (watch near entrance)
+mode: single
+
+trigger:
+  - platform: numeric_state
+    entity_id: sensor.watch_distance_entrance
+    below: 3
+
+condition:
+  # Only within 5 minutes of an away -> home transition,
+  # so a watch that stayed home cannot trigger this alone.
+  - condition: template
+    value_template: >
+      {{ (now() - states.person.home_owner.last_changed).total_seconds() < 300
+         and is_state('person.home_owner', 'home') }}
+
+action:
+  - service: lock.unlock
+    target:
+      entity_id: lock.front_door
+  - service: notify.mobile_app_phone
+    data:
+      message: "Door unlocked - watch detected at the entrance."
+  # Safety: re-lock if the door is not opened within 1 minute.
+  - wait_for_trigger:
+      - platform: state
+        entity_id: binary_sensor.front_door
+        to: "on"
+    timeout: "00:01:00"
+    continue_on_timeout: true
+  - if:
+      - condition: template
+        value_template: "{{ wait.trigger is none }}"
+    then:
+      - service: lock.lock
+        target:
+          entity_id: lock.front_door
